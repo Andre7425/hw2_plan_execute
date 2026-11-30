@@ -267,16 +267,18 @@ def build_hitl_graph(
         if action == "approve":
             try:
                 tool_result = str(tool_fn.invoke(original_args))
+                called_tools.append(tool_name)
+                audit_entry["executed"] = True
             except Exception as exc:
                 tool_result = f"Помилка виконання після approve: {exc}"
-            called_tools.append(tool_name)
+                audit_entry["executed"] = False
             outputs.append(
                 f"{tool_name} [APPROVED by {reviewer}]({json.dumps(original_args, ensure_ascii=False)}) -> {tool_result}"
             )
-            audit_entry["executed"] = True
             audit_entry["final_args"] = original_args
             if verbose:
-                print(f"  [approval_gate] APPROVED ({reviewer}) -> виконано {tool_name}: {tool_result}", flush=True)
+                status_word = "виконано" if audit_entry["executed"] else "НЕ виконано"
+                print(f"  [approval_gate] APPROVED ({reviewer}) -> {status_word} {tool_name}: {tool_result}", flush=True)
 
         elif action == "edit":
             overrides = decision.get("overrides", {})
@@ -285,11 +287,11 @@ def build_hitl_graph(
             edited_args = {**original_args, **overrides}
             try:
                 tool_result = str(tool_fn.invoke(edited_args))
+                called_tools.append(tool_name)
                 audit_entry["executed"] = True
             except Exception as exc:
                 tool_result = f"Помилка валідації змінених параметрів: {exc}"
                 audit_entry["executed"] = False
-            called_tools.append(tool_name)
             outputs.append(
                 f"{tool_name} [EDITED & APPROVED by {reviewer} | overrides={json.dumps(overrides, ensure_ascii=False)}]"
                 f"({json.dumps(edited_args, ensure_ascii=False)}) -> {tool_result}"
@@ -297,9 +299,10 @@ def build_hitl_graph(
             audit_entry["overrides"] = overrides
             audit_entry["final_args"] = edited_args
             if verbose:
+                status_word = "виконано" if audit_entry["executed"] else "НЕ виконано"
                 print(
                     f"  [approval_gate] EDITED ({reviewer}, overrides={overrides}) -> "
-                    f"виконано {tool_name}: {tool_result}",
+                    f"{status_word} {tool_name}: {tool_result}",
                     flush=True,
                 )
 
